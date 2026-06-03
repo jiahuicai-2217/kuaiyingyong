@@ -1,0 +1,20 @@
+FROM mh-acr-registry.cn-beijing.cr.aliyuncs.com/base/holo-client-c:202307201236-alpine3.18 as go
+
+WORKDIR /src
+COPY ./ /src
+
+ARG GIT_USER
+ARG GIT_TOKEN
+
+RUN apk update --no-cache && \
+    apk add --no-cache curl vim tzdata gcc g++ binutils musl-dev libpq jemalloc git && \
+    echo "machine codeup.aliyun.com login ${GIT_USER} password ${GIT_TOKEN}" | cat > ~/.netrc && \
+    go env -w GO111MODULE=on && \
+    go env -w GOPROXY=https://goproxy.cn,direct && \
+    go env -w GOPRIVATE=codeup.aliyun.com && \
+    cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
+    echo "Asia/Shanghai" > /etc/timezone && \
+    cd /log4c-1.2.4 && \
+    make install
+
+CMD [ "tail", "-f", "/dev/null" ]

@@ -1,0 +1,101 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mh-playlet-server
+  labels:
+    app: mh-playlet-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mh-playlet-server
+  template:
+    metadata:
+      name: mh-playlet-server
+      creationTimestamp: null
+      labels:
+        app: mh-playlet-server
+    spec:
+      containers:
+        - name: http-api-endpoint
+          image: >-
+            mh-acr-registry-vpc.cn-beijing.cr.aliyuncs.com/app/mh-playlet-server:api
+          envFrom:
+            - configMapRef:
+                name: mh-playlet-server
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+          imagePullPolicy: Always
+        - name: http-frontend-endpoint
+          image: >-
+            mh-acr-registry-vpc.cn-beijing.cr.aliyuncs.com/app/mh-playlet-server:frontend
+          envFrom:
+            - configMapRef:
+                name: mh-playlet-server
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+          imagePullPolicy: Always
+        - name: crontab-service
+          image: >-
+            mh-acr-registry-vpc.cn-beijing.cr.aliyuncs.com/app/mh-playlet-server:cron
+          envFrom:
+            - configMapRef:
+                name: mh-playlet-server
+          resources: {}
+          imagePullPolicy: Always
+      restartPolicy: Always
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mh-playlet-server
+  namespace: default
+data:
+  APP_ID: ""
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mh-playlet-server
+  namespace: default
+type: Opaque
+data:
+  APP_KEY: cGFzc3dvcmQ=
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mh-playlet-server-svc
+  namespace: default
+status:
+  loadBalancer: {}
+spec:
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 8080
+  selector:
+    app: mh-playlet-server
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mh-playlet-server-frontend-svc
+  namespace: default
+status:
+  loadBalancer: {}
+spec:
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 8081
+  selector:
+    app: mh-playlet-server
+  type: ClusterIP
