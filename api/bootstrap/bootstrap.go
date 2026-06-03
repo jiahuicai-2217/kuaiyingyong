@@ -135,6 +135,26 @@ func SetupServer(server *gin.Engine) {
 		coinsGroup.POST("/get/coins", coinsController.GetCoins)
 	}
 
+	complianceService := playlet.NewComplianceService(mysql, redis)
+	complianceController := controllers.NewComplianceController(complianceService)
+	complianceGroup := server.Group("/api/v1/compliance")
+	{
+		complianceGroup.GET("/status", complianceController.Status)
+
+		complianceGroup.POST("/agree", complianceController.Agree)
+	}
+
+	teenService := playlet.NewTeenService(mysql)
+	teenController := controllers.NewTeenController(teenService)
+	teenGroup := server.Group("/api/v1/teen")
+	{
+		teenGroup.POST("/popup/confirm", teenController.PopupConfirm)
+
+		teenGroup.POST("/enable", teenController.Enable)
+
+		teenGroup.POST("/disable", teenController.Disable)
+	}
+
 	saveDataService := playlet.NewSaveDataService(holoClientInit)
 	saveDataController := controllers.NewSaveDataController(saveDataService)
 	saveDataGroup := server.Group("/api/v1/save/data")

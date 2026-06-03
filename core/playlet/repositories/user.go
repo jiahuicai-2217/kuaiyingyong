@@ -168,6 +168,101 @@ func (r *UserRepository) UserDetail(ctx context.Context, user int64, refreshCach
 	return
 }
 
+func (r *UserRepository) EnsureByDevice(ctx context.Context, user *models.User) (users models.User, err error) {
+	if user.Device == "" {
+		err = fmt.Errorf("device不能为空")
+		return
+	}
+
+	var userId int64
+	sqlString := `
+		select
+			user_id
+		from
+			playlet_server.users
+		where
+			device = ?
+	`
+	stmt, err := r.db.Prepare(sqlString)
+	if err != nil {
+		return
+	}
+	defer stmt.Close()
+
+	err = stmt.QueryRowContext(ctx, user.Device).Scan(&userId)
+	if err != nil && err != sql.ErrNoRows {
+		return
+	}
+	if userId != 0 {
+		users, err = r.UserDetail(ctx, userId, true)
+		return
+	}
+
+	if user.User == "" {
+		user.User = user.Device
+	}
+
+	sqlString = `
+		insert into playlet_server.users
+			(
+				user_name_id,
+				user_name,
+				advertising,
+				device,
+				mac,
+				user,
+				gold_coins,
+				alipay,
+				ads_coins,
+				withdrawal_frequency,
+				today_record,
+				all_coins,
+				get_two_prize
+			)
+			values
+			(
+				0,
+				'',
+				?,
+				?,
+				?,
+				?,
+				0,
+				'',
+				'[{"time": "","once": 0},{"time": "","once": 0},{"time": "","once": 0},{"time": "","once": 0},{"time": "","once": 0}]',
+				0,
+				'{"time":"","coins":0}',
+				0,
+				'{"ads":0,"once":0}'
+			)
+	`
+	stmt, err = r.db.Prepare(sqlString)
+	if err != nil {
+		return
+	}
+	defer stmt.Close()
+
+	var result sql.Result
+	result, err = stmt.ExecContext(
+		ctx,
+		user.Advertising,
+		user.Device,
+		user.Mac,
+		user.User,
+	)
+	if err != nil {
+		return
+	}
+
+	userId, err = result.LastInsertId()
+	if err != nil {
+		return
+	}
+
+	users, err = r.UserDetail(ctx, userId, true)
+	return
+}
+
 func (r *UserRepository) UserAdd(ctx context.Context, user *models.User, refreshCache bool) (users models.User, err error) {
 
 	sqlString := `
